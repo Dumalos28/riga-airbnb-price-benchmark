@@ -1,0 +1,9 @@
+{
+  "engine": "duckdb",
+  "snapshot": "2026-09-28",
+  "calendar_rows": 1248300,
+  "calendar_listings": 3420,
+  "calendar_agg_seconds": 0.29,
+  "reviews_rows": 189269,
+  "total_seconds": 0.6
+}

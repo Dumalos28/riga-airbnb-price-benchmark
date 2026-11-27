@@ -1,0 +1,16 @@
+feature,importance,model
+num__amenities_count,0.18352975178675443,Random Forest
+num__host_tenure_years,0.15567614670005464,Random Forest
+num__host_listings_count,0.11935927674427495,Random Forest
+num__accommodates,0.07340279548529358,Random Forest
+num__beds,0.058115351828046814,Random Forest
+num__bedrooms,0.04976182500433534,Random Forest
+num__bathrooms,0.03400296955839783,Random Forest
+num__am_workspace,0.02779361841898091,Random Forest
+num__am_parking,0.024011354805022117,Random Forest
+cat__neighbourhood_Centrs,0.02400373852377467,Random Forest
+num__am_elevator,0.02199802277323753,Random Forest
+num__am_ac,0.0195151650621685,Random Forest
+cat__neighbourhood_Vecpilsēta,0.017200331790313293,Random Forest
+cat__neighbourhood_Avoti,0.016764121768581233,Random Forest
+cat__property_type_Entire rental unit,0.01606896602025385,Random Forest

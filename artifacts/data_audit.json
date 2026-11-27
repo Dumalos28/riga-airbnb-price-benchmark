@@ -1,0 +1,15 @@
+{
+  "listings_rows": 3420,
+  "listing_ids_unique": true,
+  "price_missing": 535,
+  "price_below_min": 0,
+  "price_above_max": 2,
+  "with_calendar": 3420,
+  "with_any_review": 3186,
+  "valid_price_rows": 2883,
+  "active_listings": 2362,
+  "calendar_days_per_listing": [
+    365,
+    365
+  ]
+}

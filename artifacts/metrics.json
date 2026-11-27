@@ -1,0 +1,128 @@
+{
+  "version": "v1",
+  "trained_at": "2026-11-26T11:14:54",
+  "city": "Riga",
+  "snapshot": "25 September 2026",
+  "split": "80/20 stratified, random_state=42; 5-fold CV on the training part; default hyper-parameters (no tuning)",
+  "n_train": 2306,
+  "n_test": 577,
+  "clf": {
+    "best": "Gradient Boosting",
+    "threshold": 0.42,
+    "above_rate_train": 0.4856895056374675,
+    "above_rate_test": 0.49913344887348354,
+    "winner": {
+      "model": "Gradient Boosting",
+      "threshold": 0.42,
+      "cv_bal_acc": 0.65,
+      "bal_acc": 0.6587,
+      "precision": 0.6342,
+      "recall": 0.7465,
+      "f1": 0.6858,
+      "roc_auc": 0.7476,
+      "seconds": 2.8
+    },
+    "baseline_logreg": {
+      "model": "Logistic Regression",
+      "threshold": 0.5,
+      "cv_bal_acc": 0.5836,
+      "bal_acc": 0.603,
+      "precision": 0.6157,
+      "recall": 0.5451,
+      "f1": 0.5783,
+      "roc_auc": 0.6565,
+      "seconds": 0.5
+    },
+    "dummy": {
+      "model": "Dummy baseline",
+      "threshold": 0.5,
+      "cv_bal_acc": 0.5,
+      "bal_acc": 0.5,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "roc_auc": 0.5,
+      "seconds": 0.3
+    },
+    "confusion_matrix_winner": [
+      [
+        165,
+        124
+      ],
+      [
+        73,
+        215
+      ]
+    ]
+  },
+  "reg": {
+    "best": "Random Forest",
+    "winner": {
+      "model": "Random Forest",
+      "cv_r2": 0.24,
+      "r2": 0.2449,
+      "mae": 76.2505,
+      "rmse": 98.6505,
+      "mae_orig": 76.3,
+      "seconds": 1.8
+    },
+    "baseline_linear": {
+      "model": "Linear Regression",
+      "cv_r2": 0.0209,
+      "r2": 0.0187,
+      "mae": 96.0705,
+      "rmse": 112.4594,
+      "mae_orig": 96.1,
+      "seconds": 0.3
+    },
+    "dummy": {
+      "model": "Dummy baseline",
+      "cv_r2": -0.0056,
+      "r2": -0.0042,
+      "mae": 99.3857,
+      "rmse": 113.7619,
+      "mae_orig": 99.4,
+      "seconds": 0.2
+    }
+  },
+  "bu": {
+    "best": "Gradient Boosting",
+    "winner": {
+      "model": "Gradient Boosting",
+      "cv_r2": 0.4808,
+      "r2": 0.554,
+      "mae": 0.2489,
+      "rmse": 0.3475,
+      "mae_orig": 22.5,
+      "seconds": 2.5
+    },
+    "baseline_linear": {
+      "model": "Linear Regression",
+      "cv_r2": 0.1662,
+      "r2": 0.4141,
+      "mae": 0.2922,
+      "rmse": 0.3983,
+      "mae_orig": 27.0,
+      "seconds": 0.3
+    },
+    "dummy": {
+      "model": "Dummy baseline",
+      "cv_r2": -0.0007,
+      "r2": -0.0015,
+      "mae": 0.4022,
+      "rmse": 0.5207,
+      "mae_orig": 35.8,
+      "seconds": 0.2
+    }
+  },
+  "versions": {
+    "python": "3.15.2",
+    "scikit-learn": "1.9.1",
+    "pandas": "3.1.1",
+    "numpy": "2.5.5",
+    "duckdb": "2.0.1",
+    "xgboost": "3.4.1",
+    "pymongo": "not installed",
+    "streamlit": "1.67.0"
+  }
+}
