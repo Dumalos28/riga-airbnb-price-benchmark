@@ -1,0 +1,8 @@
+# pinned to the versions that built the saved model (artifacts/metrics.json)
+pandas==3.1.1
+numpy==2.5.5
+scikit-learn==1.9.1
+streamlit
+openpyxl
+duckdb==2.0.1
+xgboost==3.4.1

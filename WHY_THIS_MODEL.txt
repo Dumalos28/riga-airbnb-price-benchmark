@@ -1,0 +1,46 @@
+WHY THESE MODELS? - THE RIGA PROBLEM AND THE REASONING
+Riga Airbnb Price Benchmark - ITFE3 Final Integrative Project - BSIT 3A, Group Blue
+=====================================================================================
+
+1. THE LOCAL PROBLEM (RIGA, LATVIA)
+-----------------------------------
+* Riga is the main entry point for visitors to Latvia. Latvian tourist accommodation hosted about 2.8 million guests in 2025 (+4.5% vs 2024, Central Statistical Bureau of Latvia; OECD Tourism Trends and Policies 2026), and the capital takes most foreign guests.
+* Short-term rentals are a large and poorly measured part of this market. The Ministry of Economics said the sector could not be measured accurately and moved to regulate it; the Tourism Law was amended on 11 June 2026 (in force 10 July 2026) so that short-term rentals offered through online platforms count as tourist accommodation.
+* In Inside Airbnb's Riga data 72.1% of listings belong to hosts with several listings. A single host competes with portfolio operators.
+* In our snapshot (25 Sep 2026) 535 of 3,420 listings (15.6%) show no price at all and prices are very spread out (median $71, mean $109, maximum $58,412). A host or property manager cannot easily see what comparable properties charge.
+
+THE PROBLEM WE SOLVE: "Is my price high or low compared with similar listings in my neighbourhood, what would a fair price be, and how many nights will I probably have available?"
+
+2. THE THREE MODELS AND WHY EACH ONE EXISTS
+-------------------------------------------
+The instructor asked for two models by default (classification and regression) plus one more model based on the local problem, which may be classification or regression. We use exactly these types, so there is no model outside the allowed types.
+
+MODEL 1 - CLASSIFICATION (assigned task): "Above local peer median" vs "At/below peer median".
+  Why: it is the decision a host actually faces (am I priced above comparable listings?). The label is built from the price of peers (neighbourhood + room type + capacity band), with medians learned from TRAINING rows only so the test set cannot leak into the label. Price and anything price-derived are never inputs.
+  Models compared: Dummy, Logistic Regression (baseline), Decision Tree, Random Forest, Extra Trees, Gradient Boosting (+ XGBoost when installed). Winner: chosen by cross-validation on training data only (balanced accuracy), then reported once on the held-out test set.
+  Why a threshold tuned for balanced accuracy: telling an at/below listing it is above market and the reverse mislead the host equally. F1 alone would reward "flag everything as above".
+
+MODEL 2 - REGRESSION: annual advertised available nights (0-365).
+  Why: it uses the largest dataset (1,248,300 calendar rows aggregated to one row per listing) and measures supply: how many nights a listing offers. It shows how listing characteristics relate to how a listing is operated (full-time vs part-time).
+  Honest limit: availability is not occupancy (host blocks look like bookings), and the prediction is only moderately accurate (R2 about 0.25) because host behaviour is not in the listing description. We report this openly instead of hiding it.
+
+MODEL 3 - BUSINESS-DRIVEN REGRESSION: fair nightly price (log price).
+  Why this one for Riga: the local problem is price opacity (15.6% of listings hide the price; 72% of listings belong to multi-listing hosts). A fair-price benchmark gives a host a number to compare with; together with Model 1 it answers "how far am I from the market and in which direction". It is a regression, one of the two allowed types.
+  Result: R2 about 0.55 on log price, typical error about $22 per night versus about $36 for a no-information baseline.
+
+3. WHY THESE ALGORITHMS
+-----------------------
+* Baselines first (Dummy, Logistic/Linear): a model is only useful if it beats them on the same test set.
+* Tree ensembles (Random Forest, Extra Trees, Gradient Boosting, XGBoost): listing data mixes many categories (46 neighbourhoods, property types) and non-linear effects (capacity, bedrooms, amenities); tree ensembles handle this without feature scaling and are the standard strong choice for tabular data.
+* No hyper-parameter tuning, as required; default settings, fixed random seed 42, 5-fold cross-validation, 80/20 split.
+
+4. WHY IT IS SAFE TO PRESENT
+----------------------------
+* Leakage control: price-derived fields, review counts/scores, calendar-derived fields and the ready-made Inside Airbnb estimates are never inputs.
+* Same inference path for training and the website; the website never retrains.
+* Aggregate outputs only; no host names or identities (RA 10173).
+* Results are decision support, not a guarantee of price, bookings or revenue.
+
+5. SOURCES
+----------
+Central Statistical Bureau of Latvia (2026), press release RTUV2602; OECD (2026) Tourism Trends and Policies: Latvia; Ministry of Economics of Latvia, short-term rental regulation plans; LSM (12 Sep 2023) "Plan to clamp down on undeclared online holiday lets"; BDO Latvia newsletter (July 2026) on Tourism Law amendments; Inside Airbnb, Riga, 25 Sep 2026. Full references are in the technical paper (Section 10).
