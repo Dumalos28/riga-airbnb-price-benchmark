@@ -12,7 +12,7 @@ for _d in (RAW, CLEAN, PROC, ART):
 
 CITY, COUNTRY = "Riga", "Latvia"
 APP_NAME = "Riga Airbnb Price Benchmark"
-GITHUB_URL = "https://github.com/YOUR-USERNAME/riga-airbnb-price-benchmark"   # <- put your real repository link here after you push it
+GITHUB_URL = "https://github.com/Dumalos28/riga-airbnb-price-benchmark"   # <- put your real repository link here after you push it
 CLASS_GROUP = "BSIT 3A, Group Blue"
 SNAPSHOT_LABEL = "25 September 2026"   # Inside Airbnb release date (the calendar itself starts on the scrape date)
 SEED = 42
