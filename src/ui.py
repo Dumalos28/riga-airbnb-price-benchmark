@@ -1,135 +1,623 @@
-"""Design system for the web app: Blue theme (Group 5, colour Blue), hero with an original Riga skyline illustration, cards, footer.
-Pure functions that return HTML strings - no Streamlit calls here except inject()."""
-import base64
-from pathlib import Path
-import config as C
 
-NAVY, BLUE, SKY, ICE, INK = "#0a2342", "#1565c0", "#42a5f5", "#eaf3ff", "#10233f"
+"""Dark dashboard design system with three runtime-selectable accent themes.
 
-def skyline_svg():
-    """Original stylised Riga skyline: St. Peter's spire, Cathedral dome, Blackheads gable, Freedom Monument, bridge, Daugava river."""
-    w, h = 1600, 300
-    def windows(x, y, cols, rows, dx=14, dy=18, size=5, op=.55):
-        return "".join(f'<rect x="{x + c * dx}" y="{y + r * dy}" width="{size}" height="{size + 3}" rx="1" fill="#ffe9a8" opacity="{op if (c * 7 + r * 3) % 5 else .12}"/>'
-                       for c in range(cols) for r in range(rows))
-    back = ""
-    for x, bw, bh in [(0, 120, 120), (120, 90, 150), (210, 110, 110), (760, 130, 140), (890, 100, 115), (990, 120, 150), (1110, 110, 120), (1220, 90, 135), (1310, 140, 115), (1450, 150, 140)]:
-        back += f'<rect x="{x}" y="{h - bh}" width="{bw}" height="{bh}" fill="#16447f" opacity=".75"/>'
-    spire = (f'<g fill="#071a33"><rect x="340" y="{h - 135}" width="44" height="135"/>'
-             f'<polygon points="340,{h - 135} 362,{h - 175} 384,{h - 135}"/><rect x="354" y="{h - 205}" width="16" height="32"/>'
-             f'<polygon points="354,{h - 205} 362,{h - 262} 370,{h - 205}"/><rect x="361" y="{h - 290}" width="2" height="30"/></g>')
-    cathedral = (f'<g fill="#071a33"><rect x="470" y="{h - 105}" width="120" height="105"/><path d="M478 {h - 105} A52 52 0 0 1 582 {h - 105} Z"/>'
-                 f'<rect x="528" y="{h - 190}" width="4" height="30"/><rect x="520" y="{h - 160}" width="20" height="14"/></g>')
-    blackheads = (f'<g fill="#0b2b57"><polygon points="640,{h} 640,{h - 120} 656,{h - 120} 656,{h - 140} 672,{h - 140} 672,{h - 160} 688,{h - 160} 688,{h - 140} 704,{h - 140} 704,{h - 120} 720,{h - 120} 720,{h}"/></g>'
-                  f'{windows(646, h - 112, 5, 5, 14, 20, 5, .5)}')
-    monument = (f'<g fill="#0a2750"><rect x="1062" y="{h - 40}" width="40" height="40"/><rect x="1074" y="{h - 150}" width="16" height="115"/>'
-                f'<polygon points="1076,{h - 150} 1082,{h - 178} 1088,{h - 150}"/><circle cx="1082" cy="{h - 186}" r="4"/></g>')
-    bridge = (f'<g stroke="#0a2750" stroke-width="2" fill="none"><line x1="1330" y1="{h - 30}" x2="1330" y2="{h - 200}" stroke-width="5"/>'
-              + "".join(f'<line x1="1330" y1="{h - 195 + i * 5}" x2="{1330 - 60 - i * 22}" y2="{h - 30}"/><line x1="1330" y1="{h - 195 + i * 5}" x2="{1330 + 60 + i * 22}" y2="{h - 30}"/>' for i in range(7))
-              + f'<line x1="1100" y1="{h - 30}" x2="1600" y2="{h - 30}" stroke-width="5"/></g>')
-    nouveau = ""
-    for x, bw, bh in [(0, 110, 95), (110, 85, 125), (195, 100, 85), (740, 110, 100), (850, 100, 80), (950, 110, 105), (1180, 95, 90), (1275, 55, 80), (1450, 130, 105)]:
-        nouveau += (f'<rect x="{x}" y="{h - bh}" width="{bw}" height="{bh}" fill="#08213f"/>'
-                    f'<polygon points="{x},{h - bh} {x + bw / 2},{h - bh - 16} {x + bw},{h - bh}" fill="#08213f"/>'
-                    + windows(x + 10, h - bh + 12, max(1, (bw - 18) // 14), max(1, (bh - 22) // 18)))
-    river = (f'<path d="M0 {h - 18} Q 200 {h - 30} 400 {h - 18} T 800 {h - 18} T 1200 {h - 18} T 1600 {h - 18} V {h} H 0 Z" fill="#0b3a74" opacity=".9"/>'
-             f'<path d="M0 {h - 8} Q 250 {h - 18} 500 {h - 8} T 1000 {h - 8} T 1600 {h - 8} V {h} H 0 Z" fill="#082a56"/>')
-    sun = '<circle cx="1210" cy="95" r="150" fill="url(#glow)"/>'
-    return (f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg" class="skyline">'
-            '<defs><radialGradient id="glow"><stop offset="0%" stop-color="#ffd27a" stop-opacity=".55"/><stop offset="100%" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>'
-            f'{sun}{back}{spire}{cathedral}{blackheads}{monument}{bridge}{nouveau}{river}</svg>')
-
-def _hero_background():
-    p = C.ROOT / "assets" / "hero.jpg"
-    if p.exists():
-        b64 = base64.b64encode(p.read_bytes()).decode()
-        return f"linear-gradient(180deg,rgba(10,35,66,.55),rgba(10,35,66,.82)), url('data:image/jpeg;base64,{b64}') center/cover no-repeat"
-    return f"linear-gradient(160deg,{NAVY} 0%,#0f3b78 45%,#2a8fd8 100%)"
-
-CSS = f"""
-<style>
-:root{{--navy:{NAVY};--blue:{BLUE};--sky:{SKY};--ice:{ICE};--ink:{INK}}}
-html, body, [class*="css"]{{font-family:'Segoe UI',system-ui,-apple-system,'Helvetica Neue',Arial,sans-serif}}
-header[data-testid="stHeader"]{{background:transparent}}
-.block-container{{padding-top:1rem;max-width:1220px}}
-.topbar{{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 14px 4px}}
-.brand{{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--navy);font-size:1.15rem}}
-.brand .logo{{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--blue),var(--sky));display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.05rem}}
-.pill{{background:var(--ice);color:var(--blue);padding:4px 12px;border-radius:999px;font-size:.78rem;font-weight:600}}
-.hero{{position:relative;overflow:hidden;border-radius:22px;min-height:470px;background:{_hero_background()};color:#fff;padding:54px 56px 150px 56px;box-shadow:0 18px 48px rgba(10,35,66,.28)}}
-.hero .skyline{{position:absolute;left:0;bottom:0;width:100%;height:46%;pointer-events:none;z-index:0}}
-.hero .eyebrow,.hero h1,.hero p.lead,.hero .chips{{position:relative;z-index:2}}
-.hero .eyebrow{{display:inline-block;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);padding:5px 14px;border-radius:999px;font-size:.82rem;letter-spacing:.04em;margin-bottom:18px}}
-.hero h1{{position:relative;font-size:3.1rem;line-height:1.08;margin:0 0 14px 0;max-width:760px;color:#fff;font-weight:800;letter-spacing:-.02em}}
-.hero p.lead{{position:relative;font-size:1.15rem;max-width:640px;opacity:.94;margin:0 0 6px 0}}
-.chips{{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;position:relative}}
-.chip{{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:8px 14px;font-size:.86rem;backdrop-filter:blur(4px)}}
-.chip b{{display:block;font-size:1.2rem}}
-.st-key-get_started{{margin-top:-96px;position:relative;z-index:6;padding-left:56px}}
-.st-key-get_started button,.st-key-get_started button[kind="primary"],.st-key-get_started button[kind="secondary"]{{background:#fff !important;color:#1565c0 !important;border:0 !important;border-radius:999px;padding:.85rem 2.3rem;font-size:1.08rem;font-weight:700;box-shadow:0 10px 26px rgba(0,0,0,.28)}}
-.st-key-get_started button *{{color:#1565c0 !important;font-weight:700}}
-.st-key-get_started button:hover{{background:#eaf3ff !important;transform:translateY(-1px)}}
-.section-title{{font-size:1.6rem;font-weight:800;color:var(--navy);margin:34px 0 4px 0;letter-spacing:-.01em}}
-.section-sub{{color:#516079;margin-bottom:16px}}
-.cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}}
-.card{{background:#fff;border:1px solid #dbe6f5;border-radius:16px;padding:20px 22px;box-shadow:0 4px 16px rgba(10,35,66,.06)}}
-.card .num{{width:36px;height:36px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:10px}}
-.card h4{{margin:0 0 6px 0;color:var(--navy)}} .card p{{margin:0;color:#516079;font-size:.95rem}}
-.kpi{{background:linear-gradient(180deg,#fff,var(--ice));border:1px solid #cfe0f6;border-radius:16px;padding:16px 18px}}
-.kpi .v{{font-size:1.9rem;font-weight:800;color:var(--blue);line-height:1.1}}
-.kpi .l{{color:#516079;font-size:.85rem;margin-top:2px}} .kpi .s{{color:#7a8aa6;font-size:.76rem}}
-.kpis{{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:6px 0 16px 0}}
-.result{{border-radius:18px;padding:22px 26px;color:#fff;margin:10px 0}}
-.result.above{{background:linear-gradient(135deg,#b3261e,#e8590c)}} .result.below{{background:linear-gradient(135deg,#0d6e4f,#1b9e77)}}
-.result h3{{margin:0;font-size:1.5rem;color:#fff}} .result small{{opacity:.9}}
-.stTabs [data-baseweb="tab-list"]{{gap:6px;border-bottom:2px solid #dbe6f5}}
-.stTabs [data-baseweb="tab"]{{border-radius:10px 10px 0 0;padding:10px 18px;font-weight:600;color:#516079}}
-.stTabs [aria-selected="true"]{{color:var(--blue);background:var(--ice)}}
-div[data-testid="stMetric"]{{background:var(--ice);border:1px solid #cfe0f6;border-radius:14px;padding:10px 14px}}
-button[kind="primary"]{{background:linear-gradient(135deg,var(--blue),#1e88e5);border:0;border-radius:12px;font-weight:700}}
-.note{{font-size:.84rem;color:#6b7b97}}
-.footer{{margin-top:48px;border-radius:20px 20px 0 0;background:var(--navy);color:#cfe0f6;padding:34px 40px 18px 40px}}
-.footer .cols{{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:30px}}
-.footer h5{{color:#fff;margin:0 0 10px 0;font-size:1rem}} .footer a{{color:#8ec5ff;text-decoration:none}} .footer a:hover{{text-decoration:underline}}
-.footer p,.footer li{{font-size:.88rem;margin:4px 0}} .footer ul{{list-style:none;padding:0;margin:0}}
-.footer .legal{{border-top:1px solid rgba(255,255,255,.15);margin-top:22px;padding-top:12px;font-size:.78rem;opacity:.85;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}}
-@media (max-width:760px){{.hero{{padding:34px 24px 140px 24px}}.hero h1{{font-size:2.1rem}}.st-key-get_started{{padding-left:24px}}.footer .cols{{grid-template-columns:1fr}}}}
-</style>
+Provides reusable CSS and HTML helpers for the Riga Airbnb Streamlit app.
+Keep these public function names stable because app.py imports them.
 """
 
-def inject(st):
-    st.markdown(CSS, unsafe_allow_html=True)
+import html
+import config as C
+
+
+# Three available interface themes.
+THEMES = {
+    "Midnight Blue": {
+        "bg": "#0b1018",
+        "panel": "#151d29",
+        "panel2": "#1b2635",
+        "accent": "#4799f5",
+        "accent2": "#78b7ff",
+        "text": "#f4f7fb",
+        "muted": "#a5b1c2",
+        "border": "#293648",
+        "soft": "#1d2d43",
+    },
+    "Ember Orange": {
+        "bg": "#0c0d0f",
+        "panel": "#181a1d",
+        "panel2": "#222529",
+        "accent": "#ff8500",
+        "accent2": "#ffb14a",
+        "text": "#f7f7f5",
+        "muted": "#a7a9ad",
+        "border": "#34383d",
+        "soft": "#392714",
+    },
+    "Violet Horizon": {
+        "bg": "#100d17",
+        "panel": "#1b1624",
+        "panel2": "#261e32",
+        "accent": "#b58ae8",
+        "accent2": "#d5b7fa",
+        "text": "#f7f3fb",
+        "muted": "#b5aabd",
+        "border": "#3c304b",
+        "soft": "#30213e",
+    },
+}
+
+NAVY = "#0b1018"
+BLUE = "#4799f5"
+SKY = "#78b7ff"
+ICE = "#1d2d43"
+INK = "#f4f7fb"
+
+CARD_RADIUS = "8px"
+
+
+def palette(theme="Midnight Blue"):
+    """Return the selected theme palette, with a safe default."""
+    return THEMES.get(theme, THEMES["Midnight Blue"])
+
+
+def inject(st, theme="Midnight Blue"):
+    """Inject the selected visual theme into the Streamlit application.
+
+    The main content receives enough top spacing so the custom navbar
+    does not sit underneath Streamlit's fixed header.
+    """
+    p = palette(theme)
+
+    css = f"""
+    <style>
+    :root {{
+        --bg: {p['bg']};
+        --panel: {p['panel']};
+        --panel2: {p['panel2']};
+        --accent: {p['accent']};
+        --accent2: {p['accent2']};
+        --text: {p['text']};
+        --muted: {p['muted']};
+        --border: {p['border']};
+        --soft: {p['soft']};
+        --card-radius: {CARD_RADIUS};
+    }}
+
+    /* Main application colors and readable typography */
+    html, body, [class*="css"] {{
+        font-family: Inter, "Segoe UI", system-ui,
+                     -apple-system, Arial, sans-serif;
+    }}
+
+    .stApp {{
+        background: var(--bg);
+        color: var(--text);
+    }}
+
+    /* Keep Streamlit header visible, but visually blend it with the theme */
+    header[data-testid="stHeader"],
+    [data-testid="stHeader"] {{
+        background: var(--bg) !important;
+        border-bottom: 1px solid var(--border);
+    }}
+
+    [data-testid="stToolbar"] {{
+        right: 1rem;
+    }}
+
+    /* IMPORTANT: Push content below the fixed Streamlit header.
+       This prevents the custom R logo and navbar text from being clipped. */
+    .block-container {{
+        width: 100%;
+        max-width: 1500px;
+        padding-top: 4.25rem !important;
+        padding-bottom: 3rem !important;
+        padding-left: 2rem;
+        padding-right: 2rem;
+    }}
+
+    /* Sidebar */
+    [data-testid="stSidebar"] {{
+        background: linear-gradient(
+            180deg,
+            var(--panel),
+            var(--bg)
+        );
+        border-right: 1px solid var(--border);
+    }}
+
+    [data-testid="stSidebar"] > div:first-child {{
+        padding-top: 1.1rem;
+    }}
+
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {{
+        color: var(--muted);
+    }}
+
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] span {{
+        color: var(--text);
+    }}
+
+    [data-testid="stSidebar"] [role="radiogroup"] {{
+        gap: .38rem;
+    }}
+
+    [data-testid="stSidebar"] [role="radiogroup"] label {{
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        padding: .48rem .6rem;
+    }}
+
+    [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {{
+        background: var(--soft);
+        border-color: var(--border);
+    }}
+
+    /* Headings and normal text */
+    h1, h2, h3, h4 {{
+        color: var(--text) !important;
+        letter-spacing: -.02em;
+    }}
+
+    [data-testid="stMarkdownContainer"] p,
+    [data-testid="stMarkdownContainer"] li {{
+        color: var(--text);
+    }}
+
+    [data-testid="stCaptionContainer"],
+    small {{
+        color: var(--muted) !important;
+    }}
+
+    hr {{
+        border-color: var(--border);
+    }}
+
+    /* Custom top navbar */
+    .topbar {{
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: .85rem;
+        width: 100%;
+        min-height: 48px;
+        margin: .25rem 0 1.15rem 0;
+        padding: .25rem 0 .9rem 0;
+        border-bottom: 1px solid var(--border);
+        overflow: visible;
+    }}
+
+    .brand {{
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: .7rem;
+        font-weight: 800;
+        font-size: 1.05rem;
+        line-height: 1.4;
+        color: var(--text);
+        overflow: visible;
+    }}
+
+    .brand .logo {{
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #08111d;
+        font-size: 1.15rem;
+        font-weight: 900;
+        background: linear-gradient(
+            135deg,
+            var(--accent),
+            var(--accent2)
+        );
+        box-shadow: 0 5px 18px rgba(71, 153, 245, .16);
+    }}
+
+    .pill {{
+        border: 1px solid var(--border);
+        background: var(--panel);
+        color: var(--muted);
+        padding: .35rem .65rem;
+        border-radius: 6px;
+        font-size: .76rem;
+        line-height: 1.4;
+        white-space: normal;
+    }}
+
+    /* Section heading */
+    .section-title {{
+        font-size: 1.2rem;
+        font-weight: 750;
+        color: var(--text);
+        margin: 1.5rem 0 .25rem;
+    }}
+
+    .section-sub {{
+        color: var(--muted);
+        font-size: .9rem;
+        margin: 0 0 1rem;
+    }}
+
+    /* KPI cards */
+    .kpis {{
+        display: grid;
+        grid-template-columns: repeat(
+            auto-fit,
+            minmax(190px, 1fr)
+        );
+        gap: 12px;
+        margin: .4rem 0 1rem;
+    }}
+
+    .kpi {{
+        background: linear-gradient(
+            145deg,
+            var(--panel),
+            var(--panel2)
+        );
+        border: 1px solid var(--border);
+        border-radius: var(--card-radius);
+        padding: 16px 18px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, .10);
+        min-height: 100px;
+    }}
+
+    .kpi .v {{
+        color: var(--text);
+        font-size: 1.75rem;
+        line-height: 1.2;
+        font-weight: 800;
+        letter-spacing: -.035em;
+    }}
+
+    .kpi .l {{
+        color: var(--muted);
+        font-size: .84rem;
+        margin-top: .35rem;
+    }}
+
+    .kpi .s {{
+        color: var(--accent2);
+        font-size: .72rem;
+        margin-top: .2rem;
+    }}
+
+    /* Reusable information cards */
+    .cards {{
+        display: grid;
+        grid-template-columns: repeat(
+            auto-fit,
+            minmax(220px, 1fr)
+        );
+        gap: 14px;
+    }}
+
+    .card {{
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--card-radius);
+        padding: 18px;
+    }}
+
+    .card .num {{
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        background: var(--soft);
+        color: var(--accent2);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        margin-bottom: 11px;
+    }}
+
+    .card h4 {{
+        margin: 0 0 6px;
+        color: var(--text);
+    }}
+
+    .card p {{
+        color: var(--muted);
+        margin: 0;
+        font-size: .9rem;
+    }}
+
+    /* Prediction result banner */
+    .result {{
+        border-radius: var(--card-radius);
+        padding: 18px 20px;
+        color: #fff;
+        margin: .6rem 0;
+        border: 1px solid rgba(255, 255, 255, .12);
+    }}
+
+    .result.above {{
+        background: linear-gradient(120deg, #6d2a22, #a84421);
+    }}
+
+    .result.below {{
+        background: linear-gradient(120deg, #11563f, #168267);
+    }}
+
+    .result h3 {{
+        margin: 0;
+        color: #fff !important;
+        font-size: 1.35rem;
+    }}
+
+    .result small {{
+        color: rgba(255, 255, 255, .84) !important;
+    }}
+
+    /* Streamlit metric widgets */
+    [data-testid="stMetric"] {{
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--card-radius);
+        padding: 11px 13px;
+    }}
+
+    [data-testid="stMetricLabel"] p {{
+        color: var(--muted) !important;
+    }}
+
+    [data-testid="stMetricValue"] {{
+        color: var(--text) !important;
+    }}
+
+    /* Tables */
+    [data-testid="stDataFrame"],
+    [data-testid="stTable"] {{
+        border: 1px solid var(--border);
+        border-radius: var(--card-radius);
+        overflow: hidden;
+    }}
+
+    /* Form labels */
+    .stSelectbox label,
+    .stMultiSelect label,
+    .stSlider label,
+    .stNumberInput label,
+    .stTextInput label,
+    .stFileUploader label {{
+        color: var(--muted) !important;
+    }}
+
+    /* Inputs and selection boxes */
+    div[data-baseweb="select"] > div,
+    div[data-baseweb="input"] > div,
+    div[data-baseweb="textarea"] > div {{
+        background: var(--panel2);
+        border-color: var(--border);
+    }}
+
+    input, textarea {{
+        color: var(--text) !important;
+    }}
+
+    /* Buttons */
+    .stButton button,
+    .stDownloadButton button {{
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        background: var(--panel2);
+        color: var(--text);
+        font-weight: 650;
+    }}
+
+    .stButton button[kind="primary"] {{
+        background: var(--accent);
+        color: #08111d;
+        border: 0;
+    }}
+
+    .stDownloadButton button:hover,
+    .stButton button:hover {{
+        border-color: var(--accent);
+        color: var(--accent2);
+    }}
+
+    /* Progress and alerts */
+    [data-testid="stProgressBar"] > div > div {{
+        background: var(--accent);
+    }}
+
+    [data-testid="stAlert"] {{
+        border-radius: 6px;
+    }}
+
+    /* Sidebar brand */
+    .sidebar-brand {{
+        font-size: 1.02rem;
+        font-weight: 850;
+        letter-spacing: -.02em;
+        color: var(--text);
+    }}
+
+    .sidebar-caption {{
+        font-size: .72rem;
+        color: var(--muted);
+        letter-spacing: .12em;
+        text-transform: uppercase;
+        margin: .1rem 0 1rem;
+    }}
+
+    .status-dot {{
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #31c48d;
+        margin-right: 7px;
+    }}
+
+    /* Tablet and mobile adjustments */
+    @media (max-width: 760px) {{
+        .block-container {{
+            padding-top: 3.75rem !important;
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }}
+
+        .topbar {{
+            align-items: flex-start;
+        }}
+
+        .pill {{
+            white-space: normal;
+            text-align: left;
+        }}
+
+        .kpis {{
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }}
+
+        .kpi .v {{
+            font-size: 1.45rem;
+        }}
+    }}
+
+    @media (max-width: 420px) {{
+        .block-container {{
+            padding-top: 3.5rem !important;
+        }}
+
+        .kpis {{
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }}
+
+        .kpi {{
+            padding: 12px;
+        }}
+
+        .kpi .v {{
+            font-size: 1.25rem;
+        }}
+
+        .brand {{
+            font-size: .95rem;
+        }}
+    }}
+    </style>
+    """
+
+    # I-inject ang selected theme CSS sa Streamlit app.
+    st.markdown(css, unsafe_allow_html=True)
+
 
 def topbar(subtitle=""):
-    return (f'<div class="topbar"><div class="brand"><div class="logo">&#8962;</div>{C.APP_NAME}</div>'
-            f'<span class="pill">{subtitle or "Class A &middot; Group 5 (Blue)"}</span></div>')
+    """Return the custom application navbar HTML."""
+    safe_title = html.escape(str(C.APP_NAME))
+    safe_subtitle = html.escape(
+        str(subtitle or "Class A · Group 5 · Riga, Latvia")
+    )
 
-def hero(stats):
-    chips = "".join(f'<div class="chip"><b>{v}</b>{l}</div>' for v, l in stats)
-    return (f'<div class="hero"><span class="eyebrow">RIGA &middot; LATVIA &middot; INSIDE AIRBNB DATA &middot; {C.SNAPSHOT_LABEL.upper()}</span>'
-            f'<h1>Is your Riga Airbnb priced right?</h1>'
-            f'<p class="lead">Compare any listing with its neighbourhood peers, get a fair nightly price and see expected availability. '
-            f'Machine-learning price benchmarking built on {stats[0][0]} Riga listings.</p><div class="chips">{chips}</div>{skyline_svg()}</div>')
+    return (
+        '<div class="topbar">'
+        '<div class="brand">'
+        '<div class="logo">R</div>'
+        f'<span>{safe_title}</span>'
+        '</div>'
+        f'<span class="pill">{safe_subtitle}</span>'
+        '</div>'
+    )
+
 
 def section(title, sub=""):
-    return f'<div class="section-title">{title}</div><div class="section-sub">{sub}</div>'
+    """Return a reusable section heading."""
+    safe_title = html.escape(str(title))
+    safe_sub = html.escape(str(sub))
 
-def steps(items):
-    return '<div class="cards">' + "".join(f'<div class="card"><div class="num">{i + 1}</div><h4>{t}</h4><p>{d}</p></div>' for i, (t, d) in enumerate(items)) + "</div>"
+    return (
+        f'<div class="section-title">{safe_title}</div>'
+        f'<div class="section-sub">{safe_sub}</div>'
+    )
+
 
 def kpis(items):
-    return '<div class="kpis">' + "".join(f'<div class="kpi"><div class="v">{v}</div><div class="l">{l}</div><div class="s">{s}</div></div>' for v, l, s in items) + "</div>"
+    """Build reusable KPI cards from (value, label, detail) tuples."""
+    cards = []
+
+    for value, label, detail in items:
+        safe_value = html.escape(str(value))
+        safe_label = html.escape(str(label))
+        safe_detail = html.escape(str(detail))
+
+        cards.append(
+            '<div class="kpi">'
+            f'<div class="v">{safe_value}</div>'
+            f'<div class="l">{safe_label}</div>'
+            f'<div class="s">{safe_detail}</div>'
+            '</div>'
+        )
+
+    return '<div class="kpis">' + ''.join(cards) + '</div>'
+
+
+def steps(items):
+    """Build numbered cards from (title, description) tuples."""
+    cards = []
+
+    for index, (title, body) in enumerate(items, start=1):
+        safe_title = html.escape(str(title))
+        safe_body = html.escape(str(body))
+
+        cards.append(
+            '<div class="card">'
+            f'<div class="num">{index}</div>'
+            f'<h4>{safe_title}</h4>'
+            f'<p>{safe_body}</p>'
+            '</div>'
+        )
+
+    return '<div class="cards">' + ''.join(cards) + '</div>'
+
 
 def result_banner(above, title, detail):
-    return f'<div class="result {"above" if above else "below"}"><h3>{title}</h3><small>{detail}</small></div>'
+    """Build the Above / At-below prediction result banner."""
+    css_class = "above" if above else "below"
+    safe_title = html.escape(str(title))
+    safe_detail = html.escape(str(detail))
+
+    return (
+        f'<div class="result {css_class}">'
+        f'<h3>{safe_title}</h3>'
+        f'<small>{safe_detail}</small>'
+        '</div>'
+    )
+
 
 def footer():
-    return (f'<div class="footer"><div class="cols">'
-            f'<div><h5>{C.APP_NAME}</h5><p>A web-based decision-support system that benchmarks Airbnb prices in Riga, Latvia: price segment vs. peers, fair nightly price and advertised availability.</p>'
-            f'<p>ITFE3 Final Integrative Project &middot; Data Scalability and Analytics &middot; City College of San Fernando, Pampanga.</p></div>'
-            f'<div><h5>Data &amp; method</h5><ul><li><a href="http://insideairbnb.com/riga/" target="_blank">Inside Airbnb &ndash; Riga</a></li>'
-            f'<li>Snapshot: {C.SNAPSHOT_LABEL}</li><li>CRISP-DM &middot; DuckDB &middot; Parquet &middot; scikit-learn</li><li>Models: classification &middot; regression &middot; fair price</li></ul></div>'
-            f'<div><h5>Project</h5><ul><li><a href="{C.GITHUB_URL}" target="_blank">Source code on GitHub</a></li><li>Class A &middot; Group 5 (Blue)</li>'
-            f'<li>Instructor: Michael John Rivera</li><li>Photos/credits: add in assets/README</li></ul></div></div>'
-            f'<div class="legal"><span>&copy; 2026 ITFE3 Class A Group 5 (Blue) &middot; Educational project</span>'
-            f'<span>Not affiliated with Airbnb, Inc. Decision support only &ndash; not a guarantee of price, bookings or revenue. Aggregate data only; no host identities.</span></div></div>')
+    """Return the project footer with safe text and URL escaping."""
+    safe_app_name = html.escape(str(C.APP_NAME))
+    safe_snapshot = html.escape(str(C.SNAPSHOT_LABEL))
+    safe_github_url = html.escape(str(C.GITHUB_URL), quote=True)
+
+    return (
+        '<div style="margin-top:2.2rem;'
+        'padding:1.1rem 0;'
+        'border-top:1px solid var(--border);'
+        'color:var(--muted);'
+        'font-size:.78rem">'
+        f'{safe_app_name} · ITFE3 Final Integrative Project · '
+        'Class A, Group 5 · '
+        f'<a href="{safe_github_url}" target="_blank" '
+        'rel="noopener noreferrer" '
+        'style="color:var(--accent2)">GitHub source</a><br>'
+        f'Inside Airbnb snapshot: {safe_snapshot} · '
+        'Educational decision support only; not a guarantee '
+        'of price, bookings or revenue.'
+        '</div>'
+    )

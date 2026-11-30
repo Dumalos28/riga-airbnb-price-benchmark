@@ -12,14 +12,15 @@ for _d in (RAW, CLEAN, PROC, ART):
 
 CITY, COUNTRY = "Riga", "Latvia"
 APP_NAME = "Riga Airbnb Price Benchmark"
-GITHUB_URL = "https://github.com/Dumalos28/riga-airbnb-price-benchmark"   # <- put your real repository link here after you push it
+LIVE_URL = "https://riga-airbnb-price-benchmark.streamlit.app"
+GITHUB_URL = "https://github.com/Dumalos28/riga-airbnb-price-benchmark"
 CLASS_GROUP = "BSIT 3A, Group Blue"
 SNAPSHOT_LABEL = "25 September 2026"   # Inside Airbnb release date (the calendar itself starts on the scrape date)
 SEED = 42
 TEST_SIZE = 0.20
 
 # ---- Assigned classification task (from the workbook's Student Project Briefs sheet) ----
-PRICE_MIN, PRICE_MAX = 10, 1000        # valid nightly price range (EUR); outside = data error / outlier, removed
+PRICE_MIN, PRICE_MAX = 10, 1000        # valid nightly price range in the source file's displayed price units; outside = data error / outlier, removed
 CAPACITY_BANDS = [0, 2, 4, 6, 1000]    # accommodates -> bands 1-2, 3-4, 5-6, 7+
 CAPACITY_LABELS = ["1-2", "3-4", "5-6", "7+"]
 MIN_PEER_SIZE = 5                      # a peer group needs >= 5 TRAINING listings, otherwise use the fallback chain
