@@ -16,6 +16,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
+import pydeck as pdk
+from PIL import Image
 
 import config as C
 from src import bigdata, store, ui
@@ -72,6 +74,164 @@ def kpi_row(items: list[tuple[str, str, str]]) -> None:
     st.markdown(ui.kpis(items), unsafe_allow_html=True)
 
 
+def render_dataframe(frame: pd.DataFrame, palette: dict) -> None:
+    """Render existing tables with the active app appearance colors."""
+    styled = (
+        frame.style
+        .set_properties(**{
+            "background-color": palette["panel"],
+            "color": palette["text"],
+            "border-color": palette["border"],
+            "font-weight": "600",
+            "font-size": "0.88rem",
+        })
+        .set_table_styles([
+            {
+                "selector": "th",
+                "props": [
+                    ("background-color", palette["panel2"]),
+                    ("color", palette["text"]),
+                    ("border", f"1px solid {palette['border']}"),
+                    ("font-weight", "700"),
+                ],
+            },
+            {
+                "selector": "td",
+                "props": [
+                    ("background-color", palette["panel"]),
+                    ("color", palette["text"]),
+                    ("border", f"1px solid {palette['border']}"),
+                ],
+            },
+            {
+                "selector": "tbody tr:hover td",
+                "props": [("background-color", palette["soft"])],
+            },
+        ])
+    )
+    st.dataframe(styled, use_container_width=True, hide_index=True)
+
+
+def _hex_rgb(value: str) -> list[int]:
+    """Convert a #RRGGBB color into an RGB list for PyDeck."""
+    value = str(value).strip().lstrip("#")
+    if len(value) != 6:
+        raise ValueError(f"Expected a six-digit hex color, received: {value!r}")
+    return [int(value[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def render_location_map(points: pd.DataFrame, palette: dict, appearance: str) -> None:
+    """Render Riga listing points with a basemap that follows the selected mode."""
+    valid = points[["latitude", "longitude"]].copy()
+    valid["latitude"] = pd.to_numeric(valid["latitude"], errors="coerce")
+    valid["longitude"] = pd.to_numeric(valid["longitude"], errors="coerce")
+    valid = valid.dropna().head(3000)
+    if valid.empty:
+        st.info("No valid coordinates are available for the selected records.")
+        return
+
+    lat_center = float(valid["latitude"].median())
+    lon_center = float(valid["longitude"].median())
+    lat_span = float(valid["latitude"].max() - valid["latitude"].min())
+    lon_span = float(valid["longitude"].max() - valid["longitude"].min())
+    span = max(lat_span, lon_span, 0.02)
+    zoom = float(np.clip(12.2 - np.log2(span / 0.05), 9.0, 13.0))
+
+    marker_rgb = _hex_rgb(palette["chart_accent"])
+    edge_rgb = [255, 255, 255, 190] if str(appearance).lower().startswith("light") else [8, 17, 29, 190]
+    layer = pdk.Layer(
+        "ScatterplotLayer",
+        data=valid,
+        get_position="[longitude, latitude]",
+        get_fill_color=marker_rgb + [215],
+        get_line_color=edge_rgb,
+        get_radius=32,
+        radius_min_pixels=2.5,
+        radius_max_pixels=7,
+        line_width_min_pixels=0.5,
+        stroked=True,
+        pickable=True,
+        auto_highlight=True,
+    )
+    deck = pdk.Deck(
+        layers=[layer],
+        initial_view_state=pdk.ViewState(
+            latitude=lat_center,
+            longitude=lon_center,
+            zoom=zoom,
+            pitch=0,
+            bearing=0,
+        ),
+        map_style="light" if str(appearance).lower().startswith("light") else "dark",
+        tooltip={
+            "html": "<b>Listing location</b><br/>Latitude: {latitude}<br/>Longitude: {longitude}",
+            "style": {
+                "backgroundColor": palette["panel"],
+                "color": palette["text"],
+                "fontFamily": "Segoe UI, sans-serif",
+            },
+        },
+    )
+    st.pydeck_chart(deck, use_container_width=True, height=420)
+
+
+def _lighten_dark_figure(image: Image.Image, palette: dict) -> Image.Image:
+    """Recolor neutral pixels in saved dark Matplotlib figures for Light Mode.
+
+    Saturated data marks are preserved. Dark neutral canvas pixels become the
+    light panel, grid/border pixels become the light border, and pale neutral
+    text becomes the app's dark text color.
+    """
+    rgb = np.asarray(image.convert("RGB"), dtype=np.uint8).copy()
+    if rgb.size == 0:
+        return image
+
+    height, width, _ = rgb.shape
+    corner = max(2, min(12, height // 20, width // 20))
+    samples = np.concatenate([
+        rgb[:corner, :corner].reshape(-1, 3),
+        rgb[:corner, -corner:].reshape(-1, 3),
+        rgb[-corner:, :corner].reshape(-1, 3),
+        rgb[-corner:, -corner:].reshape(-1, 3),
+    ], axis=0)
+    bg_rgb = np.median(samples, axis=0)
+    bg_luma = float(np.dot(bg_rgb, [0.2126, 0.7152, 0.0722]))
+    if bg_luma >= 135:
+        return image
+
+    pixels = rgb.astype(np.float32)
+    channel_spread = pixels.max(axis=2) - pixels.min(axis=2)
+    neutral = channel_spread <= 34
+    luma = np.dot(pixels, np.array([0.2126, 0.7152, 0.0722], dtype=np.float32))
+
+    panel = np.array(_hex_rgb(palette["panel"]), dtype=np.float32)
+    border = np.array(_hex_rgb(palette["border"]), dtype=np.float32)
+    text_color = np.array(_hex_rgb(palette["text"]), dtype=np.float32)
+
+    # Background / near-black neutral pixels -> the selected light surface.
+    background_mask = neutral & (luma <= 43)
+    pixels[background_mask] = panel
+
+    # Grid lines, ticks, antialiasing, and neutral labels are recolored along a
+    # border-to-text ramp. Strongly colored plot marks remain unchanged.
+    detail_mask = neutral & ~background_mask
+    t = np.clip((luma - 43.0) / 172.0, 0.0, 1.0)[..., None]
+    mapped = border[None, None, :] * (1.0 - t) + text_color[None, None, :] * t
+    pixels[detail_mask] = mapped[detail_mask]
+
+    result = np.clip(pixels, 0, 255).astype(np.uint8)
+    return Image.fromarray(result, mode="RGB")
+
+
+def render_model_figure(path: Path, caption: str, palette: dict, appearance: str) -> None:
+    """Show saved model-evaluation figures in a theme-aware neutral treatment."""
+    with Image.open(path) as source:
+        image = source.convert("RGB")
+    if str(appearance).lower().startswith("light"):
+        image = _lighten_dark_figure(image, palette)
+    st.image(image, caption=caption, use_container_width=True)
+
+
 def show_dashboard(bundle: dict, metrics: dict, audit: dict, palette: dict) -> None:
     clf = metrics["clf"]["winner"]
     cm = np.asarray(metrics["clf"].get("confusion_matrix_winner", [[0, 0], [0, 0]]), dtype=float)
@@ -99,11 +259,11 @@ def show_dashboard(bundle: dict, metrics: dict, audit: dict, palette: dict) -> N
         nb_top = nb.sort_values("listings", ascending=False).head(10).copy()
         with left:
             st.markdown("**Listings by neighbourhood · Top 10**")
-            st.bar_chart(nb_top.set_index("neighbourhood")["listings"], color=palette["accent"], height=300)
+            ui.bar_chart(st, nb_top.set_index("neighbourhood")["listings"], palette, color=palette["chart_accent"], height=300)
         with right:
             nb_price = nb.sort_values("median_price", ascending=False).head(10).copy()
             st.markdown("**Median advertised nightly price · Top 10**")
-            st.bar_chart(nb_price.set_index("neighbourhood")["median_price"], color=palette["accent2"], height=300)
+            ui.bar_chart(st, nb_price.set_index("neighbourhood")["median_price"], palette, color=palette["chart_accent2"], height=300)
     else:
         st.info("Neighbourhood summary table is not present in artifacts/.")
 
@@ -113,14 +273,14 @@ def show_dashboard(bundle: dict, metrics: dict, audit: dict, palette: dict) -> N
         series = reviews.iloc[:-1] if len(reviews) > 2 else reviews
         with left:
             st.markdown("**Review activity by month**")
-            st.line_chart(series.set_index("month")["reviews"], color=palette["accent"], height=260)
+            ui.line_chart(st, series.set_index("month")["reviews"], palette, color=palette["chart_accent"], height=260)
             st.caption("Reviews are an activity proxy, not a direct count of bookings. The last partial month is omitted.")
     if availability is not None and not availability.empty:
         # Drop incomplete edge months, matching the project's existing dashboard methodology.
         series = availability.iloc[1:-1] if len(availability) > 3 else availability
         with right:
             st.markdown("**Advertised availability rate by month**")
-            st.line_chart(series.set_index("month")["avail_rate"], color=palette["accent2"], height=260)
+            ui.line_chart(st, series.set_index("month")["avail_rate"], palette, color=palette["chart_accent2"], height=260)
             st.caption("Calendar availability is not occupancy: host blocks and guest bookings are indistinguishable.")
 
     st.markdown(ui.section("Model performance at a glance", "All three models are evaluated on the same held-out test set. Values below are the saved project results."), unsafe_allow_html=True)
@@ -141,7 +301,7 @@ def show_dashboard(bundle: dict, metrics: dict, audit: dict, palette: dict) -> N
         st.markdown("**Listing capacity distribution**")
         cap_cols = [c for c in ("capacity_band", "listings") if c in capacity.columns]
         if len(cap_cols) == 2:
-            st.bar_chart(capacity.set_index("capacity_band")["listings"], color=palette["accent"], height=200)
+            ui.bar_chart(st, capacity.set_index("capacity_band")["listings"], palette, color=palette["chart_accent"], height=200)
 
     st.markdown(ui.section("Data scale", "The original dataset includes one listing table, a full year of calendar rows and review history."), unsafe_allow_html=True)
     inv = [
@@ -179,12 +339,16 @@ def show_explore(palette: dict) -> None:
         price_counts, edges = np.histogram(data.price.clip(upper=300), bins=15, range=(0, 300))
         labels = [f"{int(edges[i])}–{int(edges[i + 1])}" for i in range(len(price_counts))]
         st.markdown("**Nightly price distribution · capped at $300 for readability**")
-        st.bar_chart(pd.Series(price_counts, index=labels), color=palette["accent"], height=300)
+        ui.bar_chart(st, pd.Series(price_counts, index=labels), palette, color=palette["chart_accent"], height=300)
     with right:
         st.markdown("**Listing locations**")
         map_data = data[["latitude", "longitude"]].dropna().head(3000)
         if not map_data.empty:
-            st.map(map_data)
+            render_location_map(
+                map_data,
+                palette,
+                st.session_state.get("appearance_mode", "Dark Mode"),
+            )
         else:
             st.info("No valid coordinates are available for the selected records.")
     by_capacity = (
@@ -194,9 +358,9 @@ def show_explore(palette: dict) -> None:
         .round(1)
     )
     st.markdown("**Median price by guest capacity**")
-    st.bar_chart(by_capacity["median_price"], color=palette["accent2"], height=240)
+    ui.bar_chart(st, by_capacity["median_price"], palette, color=palette["chart_accent2"], height=240)
     with st.expander("Preview filtered listings"):
-        st.dataframe(data.head(500), use_container_width=True, hide_index=True)
+        render_dataframe(data.head(500), palette)
     st.caption("This view uses aggregate listing attributes. It does not display host identities.")
 
 
@@ -289,7 +453,7 @@ def show_price_check(bundle: dict) -> None:
     st.caption(f"Snapshot: {C.SNAPSHOT_LABEL}. Advertised availability is not confirmed bookings or actual occupancy. The result is a benchmark, not a guarantee.")
 
 
-def show_bulk_result(result: dict) -> None:
+def show_bulk_result(result: dict, palette: dict) -> None:
     kpi = result["kpi"]
     perf = result["perf"]
     st.markdown(ui.section("Bulk analysis results", "Predictions and summary statistics accumulated while the input was read in fixed-size chunks."), unsafe_allow_html=True)
@@ -302,17 +466,17 @@ def show_bulk_result(result: dict) -> None:
     left, right = st.columns(2, gap="large")
     with left:
         st.markdown("**Predicted price segments**")
-        st.bar_chart(result["seg"].set_index("segment")["rows"], height=260)
+        ui.bar_chart(st, result["seg"].set_index("segment")["rows"], palette, height=260)
     with right:
         st.markdown("**Share predicted above peer median by neighbourhood · Top 15**")
-        st.bar_chart(result["nb"].head(15).set_index("neighbourhood")["share_above"], height=260)
+        ui.bar_chart(st, result["nb"].head(15).set_index("neighbourhood")["share_above"], palette, height=260)
     left, right = st.columns(2, gap="large")
     with left:
         st.markdown("**Fair nightly-price distribution**")
-        st.bar_chart(result["fair_hist"].set_index("fair_price_band")["rows"], height=260)
+        ui.bar_chart(st, result["fair_hist"].set_index("fair_price_band")["rows"], palette, height=260)
     with right:
         st.markdown("**Mean predicted availability by room type**")
-        st.bar_chart(result["room"].set_index("room_type")["mean_predicted_available_nights"], height=260)
+        ui.bar_chart(st, result["room"].set_index("room_type")["mean_predicted_available_nights"], palette, height=260)
 
     if kpi["priced_rows"]:
         st.info(
@@ -321,7 +485,7 @@ def show_bulk_result(result: dict) -> None:
             "This is an in-file consistency check, not a held-out test metric."
         )
     st.markdown("**Preview of scored rows**")
-    st.dataframe(result["preview"], use_container_width=True, hide_index=True)
+    render_dataframe(result["preview"], PALETTE)
 
     output_path = Path(result["csv"])
     st.markdown("**Download predictions**")
@@ -390,7 +554,7 @@ except Exception as exc:
 METRICS = BUNDLE["metrics"]
 AUDIT = read_json_artifact("data_audit.json")
 
-# Sidebar navigation and runtime themes.
+# Sidebar navigation, six accent themes, and runtime appearance modes.
 with st.sidebar:
     st.markdown('<div class="sidebar-brand">Riga Benchmark</div><div class="sidebar-caption">Analytics workspace · Group 5</div>', unsafe_allow_html=True)
     page = st.radio(
@@ -400,14 +564,26 @@ with st.sidebar:
         key="active_page",
     )
     st.markdown("---")
-    theme_name = st.selectbox("Dashboard theme", list(ui.THEMES.keys()), index=0, key="dashboard_theme")
+    theme_name = st.selectbox(
+        "Dashboard theme",
+        list(ui.THEMES.keys()),
+        index=0,
+        key="dashboard_theme",
+        help="Choose an accent palette. All six themes work in both Dark Mode and Light Mode.",
+    )
+    appearance_mode = st.radio(
+        "Appearance mode",
+        ["Dark Mode", "Light Mode"],
+        horizontal=True,
+        key="appearance_mode",
+    )
     st.markdown("---")
     st.markdown('<span class="status-dot"></span> Models loaded', unsafe_allow_html=True)
     st.caption(f"Snapshot: {C.SNAPSHOT_LABEL}")
     st.markdown(f"[Open GitHub repository]({C.GITHUB_URL})")
 
-ui.inject(st, theme_name)
-PALETTE = ui.palette(theme_name)
+ui.inject(st, theme_name, appearance_mode)
+PALETTE = ui.palette(theme_name, appearance_mode)
 st.markdown(ui.topbar(f"{page} · Riga, Latvia"), unsafe_allow_html=True)
 
 if page == "Dashboard":
@@ -476,7 +652,7 @@ elif page == "Bulk Analysis":
                     st.error(f"The file could not be analysed: {exc}")
 
     if "bulk_result" in st.session_state:
-        show_bulk_result(st.session_state.bulk_result)
+        show_bulk_result(st.session_state.bulk_result, PALETTE)
 
 elif page == "Model Evaluation":
     st.markdown("### Model evaluation")
@@ -490,7 +666,7 @@ elif page == "Model Evaluation":
         frame = read_csv_artifact(filename)
         if frame is not None:
             st.markdown(f"**{title}**")
-            st.dataframe(frame, use_container_width=True, hide_index=True)
+            render_dataframe(frame, PALETTE)
     figure_dir = C.ART / "figures"
     figure_names = ["fig_confusion_matrix.png", "fig_threshold_tradeoff.png", "fig_model_comparison.png", "fig_feature_importance.png"]
     available_figures = [figure_dir / name for name in figure_names if (figure_dir / name).exists()]
@@ -498,15 +674,21 @@ elif page == "Model Evaluation":
         cols = st.columns(2)
         for i, image_path in enumerate(available_figures):
             with cols[i % 2]:
-                st.image(str(image_path), caption=image_path.stem.replace("fig_", "").replace("_", " ").title(), use_container_width=True)
+                render_model_figure(
+                    image_path,
+                    image_path.stem.replace("fig_", "").replace("_", " ").title(),
+                    PALETTE,
+                    st.session_state.get("appearance_mode", "Dark Mode"),
+                )
     importance = read_csv_artifact("feature_importance.csv")
     if importance is not None and not importance.empty:
         st.markdown("**Most important model features**")
-        st.bar_chart(importance.set_index("feature")["importance"], color=PALETTE["accent"], height=320)
+        ui.bar_chart(st, importance.set_index("feature")["importance"], PALETTE, color=PALETTE["chart_accent"], height=320)
     why_path = C.ROOT / "WHY_THIS_MODEL.txt"
     if why_path.exists():
-        with st.expander("Why these three models?", expanded=False):
-            st.text(why_path.read_text(encoding="utf-8"))
+        with st.expander("Why these three models?", expanded=False, key="why_models_expander"):
+            rationale_text = why_path.read_text(encoding="utf-8")
+            st.markdown(ui.rationale_cards(rationale_text), unsafe_allow_html=True)
 
 elif page == "System Guide":
     st.markdown("### System guide")
