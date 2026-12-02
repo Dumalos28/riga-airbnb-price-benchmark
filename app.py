@@ -5,6 +5,7 @@ retrain the three project models during normal use. Run locally with: streamlit 
 """
 from __future__ import annotations
 
+import inspect
 import json
 import math
 import shutil
@@ -34,6 +35,37 @@ st.set_page_config(
 def rerun() -> None:
     rerun_fn = getattr(st, "rerun", None) or getattr(st, "experimental_rerun")
     rerun_fn()
+
+
+def call_ui_compat(function, *args):
+    """Call a UI helper with only the positional arguments its loaded version supports.
+
+    Streamlit Cloud can briefly load app.py and src/ui.py from different
+    deployment snapshots. This compatibility wrapper prevents an older UI
+    helper signature from crashing the entire app during that refresh window.
+    The current three-argument helpers still receive the selected appearance.
+    """
+    try:
+        signature = inspect.signature(function)
+    except (TypeError, ValueError):
+        return function(*args)
+
+    parameters = tuple(signature.parameters.values())
+    accepts_extra = any(
+        parameter.kind == inspect.Parameter.VAR_POSITIONAL
+        for parameter in parameters
+    )
+    if accepts_extra:
+        return function(*args)
+
+    positional = sum(
+        parameter.kind in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        )
+        for parameter in parameters
+    )
+    return function(*args[:positional])
 
 
 @st.cache_resource(show_spinner="Loading the saved Riga models...")
@@ -582,8 +614,8 @@ with st.sidebar:
     st.caption(f"Snapshot: {C.SNAPSHOT_LABEL}")
     st.markdown(f"[Open GitHub repository]({C.GITHUB_URL})")
 
-ui.inject(st, theme_name, appearance_mode)
-PALETTE = ui.palette(theme_name, appearance_mode)
+call_ui_compat(ui.inject, st, theme_name, appearance_mode)
+PALETTE = call_ui_compat(ui.palette, theme_name, appearance_mode)
 st.markdown(ui.topbar(f"{page} · Riga, Latvia"), unsafe_allow_html=True)
 
 if page == "Dashboard":
